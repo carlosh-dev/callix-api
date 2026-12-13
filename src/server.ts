@@ -5,8 +5,8 @@ import { connectRedis, disconnectRedis } from './infra/redis.js';
 
 await connectRedis();
 
-const server = app.listen(env.port, () => {
-  console.log(`Server listening on http://localhost:${env.port}`);
+const server = app.listen(env.port, env.host, () => {
+  console.log(`Server listening on http://${env.host}:${env.port}`);
 });
 
 function shutdown(signal: string) {

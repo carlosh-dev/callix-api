@@ -93,6 +93,32 @@ npm run build
 npm start
 ```
 
+### Deploy na VPS (PM2 + nginx)
+
+A API roda em produção em `https://callix.carlosh.dev.br`, com o PM2 gerenciando o processo e o nginx como proxy reverso com TLS (Let's Encrypt).
+
+```bash
+# Na VPS (primeira vez)
+git clone https://github.com/carlosh-dev/callix-api.git /root/var/www/callix-api
+cd /root/var/www/callix-api
+cat > .env <<'EOF'
+PORT=3500
+HOST=127.0.0.1
+REDIS_URL=redis://127.0.0.1:6379/1
+CORS_ORIGIN=https://callix-web-kohl.vercel.app
+EOF
+npm ci && npm run build
+pm2 startOrReload ecosystem.config.cjs && pm2 save
+
+# nginx + HTTPS
+cp deploy/nginx/callix.carlosh.dev.br.conf /etc/nginx/sites-available/callix
+ln -s /etc/nginx/sites-available/callix /etc/nginx/sites-enabled/callix
+nginx -t && systemctl reload nginx
+certbot --nginx -d callix.carlosh.dev.br
+```
+
+Atualizações: `git pull && npm ci && npm run build && pm2 reload callix-api`.
+
 ---
 
 ## Variáveis de ambiente
@@ -102,6 +128,7 @@ Todas são opcionais. Sem `.env`, os valores padrão abaixo já funcionam localm
 | Variável                | Padrão                              | Descrição                                                                         |
 | ----------------------- | ----------------------------------- | --------------------------------------------------------------------------------- |
 | `PORT`                  | `8080`                              | Porta HTTP da API.                                                                |
+| `HOST`                  | `0.0.0.0`                           | Interface em que a API escuta. Em produção, `127.0.0.1` (atrás do nginx).         |
 | `REDIS_URL`             | `redis://localhost:6379`            | Conexão com o Redis.                                                              |
 | `LL2_BASE_URL`          | `https://ll.thespacedevs.com/2.3.0` | URL base da Launch Library 2. A barra final, se houver, é removida.               |
 | `LL2_CACHE_TTL_SECONDS` | `600` (10 minutos)                  | TTL do cache "fresco" (veja [Estratégia de cache](#estratégia-de-cache)).         |
