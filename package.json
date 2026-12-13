@@ -1,0 +1,37 @@
+{
+  "name": "callix-api",
+  "version": "1.0.0",
+  "license": "ISC",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "npm run services:up && tsx watch src/server.ts",
+    "services:up": "docker compose -f src/infra/compose.yml up -d",
+    "services:down": "docker compose -f src/infra/compose.yml down",
+    "services:stop": "docker compose -f src/infra/compose.yml stop",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}
