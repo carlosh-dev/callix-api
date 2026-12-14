@@ -11,6 +11,7 @@ Projeto desenvolvido como parte do processo seletivo da **Callix**.
 - [Stack](#stack)
 - [Como rodar localmente](#como-rodar-localmente)
 - [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Testes](#testes)
 - [Endpoints](#endpoints)
 - [Arquitetura](#arquitetura)
 - [Estratégia de cache](#estratégia-de-cache)
@@ -28,6 +29,7 @@ Projeto desenvolvido como parte do processo seletivo da **Callix**.
 | Framework HTTP | **Express 5**                                 | Simples e conhecido. Na v5, um erro lançado num handler `async` vai direto para o middleware de erro.     |
 | Cache          | **Redis 8** (via `node-redis` v6)             | Cache compartilhado entre instâncias, TTL nativo e persistência (AOF).                                    |
 | Infra local    | **Docker Compose**                            | Sobe o Redis com um único comando.                                                                        |
+| Testes         | **Vitest**                                    | Roda TypeScript e ESM sem configuração extra, com mocks de módulos nativos.                               |
 | Dev            | **tsx** (watch mode)                          | Roda o TypeScript direto, sem build, com reload automático.                                               |
 | Qualidade      | **ESLint** (typescript-eslint) + **Prettier** | Lint e formatação padronizados.                                                                           |
 | Configuração   | **dotenv**                                    | Lê o `.env` ao iniciar o servidor.                                                                        |
@@ -84,6 +86,8 @@ curl "http://localhost:8080/launches/upcoming?page=1&limit=5"
 | `npm run lint`          | ESLint                                               |
 | `npm run format`        | Formata o código com Prettier                        |
 | `npm run format:check`  | Verifica a formatação sem alterar arquivos           |
+| `npm test`              | Roda os testes unitários uma vez                     |
+| `npm run test:watch`    | Roda os testes em modo watch                         |
 
 ### Rodando em modo produção
 
@@ -135,6 +139,26 @@ Todas são opcionais. Sem `.env`, os valores padrão abaixo já funcionam localm
 | `CORS_ORIGIN`           | `http://localhost:5173`             | Origens liberadas para chamar a API pelo navegador (CORS), separadas por vírgula. |
 
 > Durante o desenvolvimento, dá para apontar `LL2_BASE_URL` para o servidor de desenvolvimento da The Space Devs (`https://lldev.thespacedevs.com/2.3.0`). Ele não tem o limite de requisições, mas os dados são desatualizados.
+
+---
+
+## Testes
+
+Os testes unitários usam o [Vitest](https://vitest.dev) e exigem **Node.js 22.12+**.
+
+```bash
+npm test              # roda uma vez
+npm run test:watch    # reexecuta a cada alteração
+```
+
+Eles cobrem o service de lançamentos ([`launches.service.test.ts`](src/modules/launches/launches.service.test.ts)). O Redis, o cliente da LL2 e a configuração são mockados, então não é preciso Docker nem acesso à rede, e nenhuma cota da LL2 é consumida.
+
+| Grupo                  | O que é verificado                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Cache                  | Cache hit não chama a LL2; cache miss busca, mapeia e grava o cache (com TTL) e a reserva |
+| Fallback               | Falha da LL2 devolve a reserva; sem reserva, erro `503`                                   |
+| `getNext`, `getLatest` | Devolve o primeiro item da lista; lista vazia gera `404`                                  |
+| Paginação              | Primeira página, página do meio, última página parcial e página além do total             |
 
 ---
 
@@ -217,6 +241,7 @@ src/
 └── modules/launches/          # Módulo de lançamentos
     ├── launches.routes.ts     # Camada HTTP: parse de query e paginação
     ├── launches.service.ts    # Regra de negócio: cache, fallback e paginação
+    ├── launches.service.test.ts # Testes unitários do service
     ├── ll2.client.ts          # Cliente HTTP da Launch Library 2 (timeout e erros)
     ├── ll2.types.ts           # Tipos do contrato externo (LL2)
     └── launch.mapper.ts       # LL2 → LaunchDTO (contrato público)
@@ -328,7 +353,7 @@ Pontos que conheço e que melhoraria numa evolução do projeto:
 - **Revalidação em segundo plano** (_stale-while-revalidate_): servir a cópia de reserva na hora e atualizar o cache em background deixaria a latência estável mesmo quando o cache expira.
 - **Sinalizar dado antigo**: indicar ao cliente quando a resposta veio da reserva, por exemplo com um header `X-Cache: STALE` ou um campo `stale: true`.
 - **Janela fixa de 100 lançamentos**: `/past` só alcança os 100 lançamentos mais recentes. Para o histórico completo, seria preciso paginar também contra a LL2, com cache por página.
-- **Testes automatizados**: unitários para mapper e paginação, e de integração para o service com a LL2 mockada e um Redis de teste.
+- **Ampliar os testes**: unitários para o mapper, o cliente da LL2 e o parse da paginação nas rotas, e de integração com um Redis de teste.
 - **Validação do `.env`**: usar um schema (ex.: Zod) para falhar no boot quando uma variável estiver inválida, como um TTL não numérico.
 - **Observabilidade**: logs estruturados (pino) e métricas de cache hit/miss e de uso da reserva.
 - **Dockerfile da API**, para subir tudo com um único `docker compose up`.
